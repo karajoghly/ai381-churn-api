@@ -134,14 +134,17 @@ def table(args) -> None:
         "USD per 1M output tokens |",
         "|---|---|---:|---:|---:|---:|---:|",
     ]
-    names = {"laptop": "Laptop", "aca": f"Container Apps ({VCPU} vCPU, {GIB} GiB)"}
+    names = {
+        "laptop": "Laptop",
+        "codespace": "GitHub Codespace",
+        "aca": f"Container Apps ({VCPU} vCPU, {GIB} GiB)",
+    }
     files = [RESULTS / f"{name}.json" for name in names]
     for path in files:
         if not path.exists():
-            print(f"Missing: {path.relative_to(ROOT)} (run the benchmark for it)")
             continue
         data = json.loads(path.read_text())
-        rate = aca_usd_per_second() if data["label"] == "aca" else laptop_rate
+        rate = {"aca": aca_usd_per_second(), "laptop": laptop_rate}.get(data["label"])
         for lv in data["levels"]:
             cost = "n/a" if rate is None else f"{usd_per_million(lv['tokens_per_s'], rate):.2f}"
             lines.append(
@@ -163,7 +166,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("run")
-    p.add_argument("--label", required=True, choices=["laptop", "aca"])
+    p.add_argument("--label", required=True, choices=["laptop", "codespace", "aca"])
     p.add_argument("--base-url", required=True)
     p.add_argument("--model", default=os.getenv("LLM_MODEL", "qwen3-0.6b"))
     p.add_argument("--backend", default="vLLM")

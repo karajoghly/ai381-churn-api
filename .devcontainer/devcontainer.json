@@ -8,7 +8,10 @@
   },
   "forwardPorts": [
     8000,
-    5000
+    5000,
+    5001,
+    8080,
+    3000
   ],
   "postCreateCommand": "pip install -r requirements-train.txt"
 }

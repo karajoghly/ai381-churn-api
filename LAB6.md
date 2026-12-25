@@ -41,7 +41,8 @@ pip install -r requirements-dev.txt -r requirements-agent.txt
 python -m bench.benchmark run --label laptop --base-url http://localhost:8001/v1
 ```
 
-With Ollama add `--backend Ollama`.
+With Ollama add `--backend Ollama`. In a Codespace use `--label codespace`, so the table does
+not call a cloud machine a laptop.
 
 ## 3. Deploy to Azure
 
