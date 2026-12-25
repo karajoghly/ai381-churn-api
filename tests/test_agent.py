@@ -99,6 +99,16 @@ def test_the_right_section_is_retrieved(item):
     assert exact_match(item, Found)
 
 
+# ---- language ----
+@pytest.mark.parametrize(
+    "question, arabic", [("كم خصم عقد السنتين؟", True), ("Fiber speed?", False)]
+)
+def test_arabic_questions_ask_for_an_arabic_answer(question, arabic):
+    agent = make(LLMReply("20%", [], 1, 1))
+    agent.ask(question)
+    assert ("العربية فقط" in agent.llm.calls[0][0][-1]["content"]) is arabic
+
+
 # ---- tool ----
 def test_tool_answer_and_tokens():
     result = make(tool_reply(ARGS), LLMReply("The risk is 83.2%.", [], 80, 12)).ask(FULL)

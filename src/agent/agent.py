@@ -101,9 +101,15 @@ class Agent:
 
         result = AgentResult("", sources=[c.id for c in chunks])
         context = "\n".join(f"- {c.text}" for c in chunks) or "(empty)"
+        # The rule in the English system prompt is not enough: a 0.6B model still answers
+        # some Arabic questions in English. A reminder next to the question is stronger.
+        reminder = "\n\nأجب باللغة العربية فقط." if arabic else ""
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"<context>\n{context}\n</context>\n\n{question}"},
+            {
+                "role": "user",
+                "content": f"<context>\n{context}\n</context>\n\n{question}{reminder}",
+            },
         ]
 
         reply = self._chat(result, messages, tools=[tools.TOOL_SCHEMA], tool_choice="auto")
