@@ -1,0 +1,100 @@
+# Lab 6 stack. Start it with:
+#   docker compose -f docker-compose.lab6.yml up -d --build     # returns when the model is loaded
+#
+#   agent       http://localhost:8080/docs     LLM         http://localhost:8001/v1
+#   traces      http://localhost:5001          churn API   http://localhost:8000/docs
+#   dashboard   http://localhost:3000          Prometheus  http://localhost:9090
+#
+# No AVX-512/AVX2, or vLLM does not start? Use Ollama:
+#   export LLM_DOCKERFILE=Dockerfile.ollama LLM_HEALTH=/ LLM_EXTRA_BODY='{"reasoning_effort": "none"}'
+name: ai381-lab6
+
+services:
+  llm:
+    build:
+      context: ./llm
+      dockerfile: ${LLM_DOCKERFILE:-Dockerfile}
+    ports: ["127.0.0.1:8001:8000"]
+    shm_size: 1g
+    environment:
+      OMP_NUM_THREADS: ${LLM_THREADS:-4}
+
+  churn-api:
+    image: ghcr.io/karajoghly/ai381-churn-api:latest
+    ports: ["127.0.0.1:8000:8000"]
+
+  mlflow:
+    # Separate from ./mlflow, which is committed and used by the Lab 3 gate.
+    build:
+      context: .
+      dockerfile: mlflow.Dockerfile
+    image: ai381-mlflow:3.17.2
+    ports: ["127.0.0.1:5001:5000"]
+    volumes: ["traces:/mlflow"]
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --artifacts-destination=/mlflow/artifacts
+      - --allowed-hosts=*
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  agent:
+    build:
+      context: .
+      dockerfile: agent.Dockerfile
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      LLM_BASE_URL: http://llm:8000/v1
+      LLM_EXTRA_BODY: '${LLM_EXTRA_BODY:-{"chat_template_kwargs": {"enable_thinking": false}}}'
+      CHURN_API_URL: http://churn-api:8000
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    depends_on:
+      mlflow: { condition: service_healthy }
+      churn-api: { condition: service_healthy }
+      llm-ready: { condition: service_completed_successfully }
+
+  # Waits for the model to load. Separate, because the LLM images differ in their tools.
+  llm-ready:
+    image: ai381-mlflow:3.17.2
+    depends_on:
+      mlflow: { condition: service_healthy }
+      llm: { condition: service_started }
+    environment:
+      URL: http://llm:8000${LLM_HEALTH:-/health}
+    command:
+      - python
+      - -c
+      - |
+        import os, sys, time, urllib.request
+        for _ in range(120):
+            try:
+                urllib.request.urlopen(os.environ["URL"], timeout=3)
+                sys.exit(0)
+            except OSError:
+                time.sleep(5)
+        sys.exit("The LLM server did not start in 10 minutes")
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports: ["127.0.0.1:9090:9090"]
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+
+  grafana:
+    image: grafana/grafana:latest
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  traces:

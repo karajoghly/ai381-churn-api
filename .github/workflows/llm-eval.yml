@@ -1,0 +1,89 @@
+name: LLM evaluation gate
+
+# Runs the real model and the real /predict API, then the golden set. The check turns RED
+# when a metric is below eval/thresholds.json.
+# To show a red run: Actions -> this workflow -> Run workflow -> rag_top_k = 0.
+on:
+  pull_request:
+    branches: [main]
+    paths: ["src/**", "kb/**", "eval/**", "llm/**", "requirements*.txt", ".github/workflows/llm-eval.yml"]
+  workflow_dispatch:
+    inputs:
+      rag_top_k:
+        description: "Sections given to the LLM (0 = retrieval off, quality drops)"
+        default: "3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval-gate:
+    name: eval-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      LLM_BASE_URL: http://localhost:8001/v1
+      RAG_TOP_K: ${{ inputs.rag_top_k || '3' }}
+      # The judge is a different and larger model than the one being graded.
+      JUDGE_BASE_URL: http://localhost:11434/v1
+      JUDGE_MODEL: qwen3:4b
+      JUDGE_EXTRA_BODY: '{"reasoning_effort": "none"}'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - run: pip install -r requirements-agent.txt
+
+      - name: Start the churn API (the agent's tool)
+        run: |
+          python -m src.train.train
+          nohup uvicorn src.app.main:app --port 8000 > api.log 2>&1 &
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8000/health
+
+      - name: Start the LLM (vLLM, or Ollama if this runner's CPU cannot run it)
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          grep -o -m1 -wE 'avx512f' /proc/cpuinfo || echo "No AVX-512 on this runner"
+          docker build -t llm llm
+          docker run -d --name llm -p 8001:8000 --shm-size 1g -e OMP_NUM_THREADS=4 llm
+          ok=no
+          for i in $(seq 60); do
+            curl -fsS http://localhost:8001/health >/dev/null 2>&1 && { ok=yes; break; }
+            [ "$(docker inspect -f '{{.State.Running}}' llm)" = true ] || break
+            sleep 5
+          done
+          if [ "$ok" = no ]; then
+            echo "::warning::vLLM did not start, using the Ollama fallback"
+            docker logs --tail 60 llm; docker rm -f llm
+            docker build -t llm-ollama -f llm/Dockerfile.ollama llm
+            docker run -d --name llm -p 8001:8000 llm-ollama
+            curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8001/
+            echo 'LLM_EXTRA_BODY={"reasoning_effort": "none"}' >> "$GITHUB_ENV"
+            echo "Server: Ollama (fallback)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Server: vLLM" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Start the judge model
+        run: |
+          docker run -d --name judge -p 11434:11434 ollama/ollama:latest
+          sleep 5
+          docker exec judge ollama pull "$JUDGE_MODEL"
+
+      - name: Evaluate (fails below the thresholds)
+        run: python -m eval.run_eval
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: eval-report
+          path: reports/eval.*
