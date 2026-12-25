@@ -1,0 +1,29 @@
+{
+  "label": "codespace",
+  "model": "qwen3-0.6b",
+  "backend": "vLLM",
+  "client": "Linux-6.8.0-1073-azure-x86_64-with-glibc2.41",
+  "date_utc": "2026-12-25 17:10",
+  "max_tokens": 64,
+  "warmup_s": 92.2,
+  "levels": [
+    {
+      "concurrency": 1,
+      "requests": 8,
+      "ttft_median_s": 1.341,
+      "ttft_max_s": 1.786,
+      "tokens_per_s": 8.06,
+      "output_tokens": 464,
+      "wall_s": 57.56
+    },
+    {
+      "concurrency": 4,
+      "requests": 8,
+      "ttft_median_s": 2.946,
+      "ttft_max_s": 4.858,
+      "tokens_per_s": 9.64,
+      "output_tokens": 464,
+      "wall_s": 48.12
+    }
+  ]
+}

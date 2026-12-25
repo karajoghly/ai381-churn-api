@@ -107,3 +107,9 @@ Run [`scripts/azure_setup.sh`](scripts/azure_setup.sh) in Azure Cloud Shell, the
 three secrets it prints (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`)
 and a repository variable `AZURE_DEPLOY=true`.
 GitHub logs in with OIDC: no Azure password is stored anywhere.
+
+## Lab 6: LLM, RAG agent, evaluation gate
+
+A Qwen3-0.6B server (vLLM on CPU, deployed to Azure Container Apps) and a bilingual RAG
+agent that calls `/predict` as a tool. How to run it, and why it is built this way:
+[`LAB6.md`](LAB6.md). Cost: [`COST.md`](COST.md).

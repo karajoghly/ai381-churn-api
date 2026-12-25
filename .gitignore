@@ -11,3 +11,8 @@ models/
 # ...except MLflow's own store, which IS committed (runs, registry, model artifacts).
 !mlflow/**
 reports/gate.json
+# Lab 6: local traces and evaluation output (CI keeps the report as an artifact)
+mlflow.db
+!mlflow/mlflow.db
+/mlruns/
+reports/eval.*
