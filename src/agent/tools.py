@@ -17,8 +17,12 @@ class ChurnArgs(BaseModel):
 
     tenure_months: int = Field(ge=0, le=600, description="Months as a customer")
     monthly_fee: float = Field(ge=0, le=10_000, description="Monthly fee in JOD")
-    contract: Literal[CONTRACT_VALUES]
-    internet_service: Literal[INTERNET_SERVICE_VALUES]
+    contract: Literal[CONTRACT_VALUES] = Field(
+        description="عقد شهري = month-to-month, عقد سنة = one-year, عقد سنتين = two-year"
+    )
+    internet_service: Literal[INTERNET_SERVICE_VALUES] = Field(
+        description="فايبر = fiber, بدون إنترنت = none"
+    )
     support_calls: int = Field(ge=0, le=100, description="Number of support calls")
 
 

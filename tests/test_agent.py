@@ -99,6 +99,15 @@ def test_the_right_section_is_retrieved(item):
     assert exact_match(item, Found)
 
 
+@pytest.mark.parametrize(
+    "question", ["ما هي عاصمة فرنسا؟", "من فاز بكأس العالم؟", "Who won the world cup?"]
+)
+def test_unrelated_questions_do_not_reach_the_llm(question):
+    agent = make()
+    assert agent.ask(question).status == "unknown"
+    assert agent.llm.calls == []
+
+
 # ---- language ----
 @pytest.mark.parametrize(
     "question, arabic", [("كم خصم عقد السنتين؟", True), ("Fiber speed?", False)]

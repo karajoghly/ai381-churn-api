@@ -35,7 +35,9 @@ def load_chunks(kb_dir: Path = KB_DIR) -> list[Chunk]:
 
 
 class Retriever:
-    def __init__(self, kb_dir: Path = KB_DIR, min_score: float = 0.08):
+    """min_score: unrelated questions score up to about 0.15, real ones from about 0.3."""
+
+    def __init__(self, kb_dir: Path = KB_DIR, min_score: float = 0.18):
         self.chunks = load_chunks(kb_dir)
         self.min_score = min_score
         self._tfidf = TfidfVectorizer(
@@ -54,4 +56,5 @@ class Retriever:
             for s, c in ranked
             if s >= self.min_score and c.id.startswith(prefix)
         ]
-        return hits[:k]
+        # Sections that match much worse than the best one only distract a small model.
+        return [h for h in hits[:k] if h.score >= 0.5 * hits[0].score]
