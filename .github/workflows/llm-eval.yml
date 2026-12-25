@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 75
     env:
       LLM_BASE_URL: http://localhost:8001/v1
-      RAG_TOP_K: ${{ inputs.rag_top_k || '3' }}
+      RAG_TOP_K: ${{ inputs.rag_top_k || '0' }} # DEMO: retrieval off, the gate must fail
       # The judge is a different and larger model than the one being graded.
       JUDGE_BASE_URL: http://localhost:11434/v1
       JUDGE_MODEL: qwen3:4b
