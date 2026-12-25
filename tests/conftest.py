@@ -1,6 +1,10 @@
+import os
 from pathlib import Path
 
 import pytest
+
+# Keep test traces out of the working folder.
+os.environ.setdefault("MLFLOW_TRACKING_URI", "sqlite:////tmp/ai381-test-traces.db")
 
 from src.train.train import DEFAULT_DATA, DEFAULT_OUT, train
 

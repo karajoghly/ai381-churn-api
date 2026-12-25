@@ -1,0 +1,26 @@
+{"id":"en01","kind":"fact","question":"How much is the discount on a two-year contract?","reference":"20% off the monthly fee.","expect":[["20"]]}
+{"id":"en02","kind":"fact","question":"How much does it cost to cancel a one-year contract early?","reference":"30 JOD.","expect":[["30"]]}
+{"id":"en03","kind":"fact","question":"What is the maximum speed of fiber?","reference":"Up to 500 Mbps.","expect":[["500"]]}
+{"id":"en04","kind":"fact","question":"What is the maximum DSL speed?","reference":"Up to 24 Mbps.","expect":[["24"]]}
+{"id":"en05","kind":"fact","question":"On which days does the support team work?","reference":"Sunday to Thursday.","expect":[["sunday"],["thursday"]]}
+{"id":"en06","kind":"fact","question":"What is the support phone number?","reference":"1717.","expect":[["1717"]]}
+{"id":"en07","kind":"fact","question":"How many days after payment can I ask for a refund?","reference":"Within 14 days.","expect":[["14"]]}
+{"id":"en08","kind":"fact","question":"How much is the late payment fee?","reference":"2 JOD.","expect":[["2","two"]]}
+{"id":"en09","kind":"fact","question":"How long is a broken router replaced for free?","reference":"During the first 24 months.","expect":[["24"]]}
+{"id":"en10","kind":"fact","question":"What does churn mean?","reference":"A customer cancels the service and leaves the company.","expect":[["cancel","cancels","cancelling","canceling","leave","leaves","leaving"]]}
+{"id":"en11","kind":"fact","question":"When is a customer considered high risk?","reference":"When the churn probability is 50% or more.","expect":[["50"]]}
+{"id":"en12","kind":"fact","question":"What is the retention offer for a high risk customer?","reference":"25% off the monthly fee for 3 months.","expect":[["25"],["3","three"]]}
+{"id":"ar01","kind":"fact","question":"كم خصم عقد السنتين؟","reference":"خصم 20% من الرسوم الشهرية.","expect":[["20"]]}
+{"id":"ar02","kind":"fact","question":"كم رسوم الإلغاء المبكر؟","reference":"30 دينار.","expect":[["30"]]}
+{"id":"ar03","kind":"fact","question":"كم تصل سرعة الفايبر؟","reference":"تصل إلى 500 ميجابت.","expect":[["500"]]}
+{"id":"ar04","kind":"fact","question":"ما هو رقم هاتف الدعم؟","reference":"1717.","expect":[["1717"]]}
+{"id":"ar05","kind":"fact","question":"خلال كم يوم يمكنني طلب استرداد المبلغ؟","reference":"خلال 14 يوم من الدفع.","expect":[["14"]]}
+{"id":"ar06","kind":"fact","question":"كم غرامة التأخر في الدفع؟","reference":"2 دينار.","expect":[["2","دينارين","ديناران"]]}
+{"id":"ar07","kind":"fact","question":"ما هو عرض الاحتفاظ للعميل ذي الخطر المرتفع؟","reference":"خصم 25% من الرسوم الشهرية لمدة 3 أشهر.","expect":[["25"],["3","ثلاثة"]]}
+{"id":"tool01","kind":"tool","question":"A customer has been with us for 3 months, pays 90 JOD per month, has a month-to-month contract with fiber, and made 6 support calls. What is the churn risk?","args":{"tenure_months":3,"monthly_fee":90,"contract":"month-to-month","internet_service":"fiber","support_calls":6}}
+{"id":"tool02","kind":"tool","question":"Predict churn: tenure 60 months, monthly fee 35 JOD, two-year contract, DSL, 1 support call.","args":{"tenure_months":60,"monthly_fee":35,"contract":"two-year","internet_service":"dsl","support_calls":1}}
+{"id":"tool03","kind":"tool","question":"Will this customer leave? 24 months with us, 70.5 JOD monthly, one-year contract, fiber internet and 3 support calls.","args":{"tenure_months":24,"monthly_fee":70.5,"contract":"one-year","internet_service":"fiber","support_calls":3}}
+{"id":"tool04","kind":"tool","question":"ما احتمال مغادرة عميل معنا منذ 5 أشهر، يدفع 80 دينار شهريا، عقد شهري، إنترنت فايبر، واتصل بالدعم 4 مرات؟","args":{"tenure_months":5,"monthly_fee":80,"contract":"month-to-month","internet_service":"fiber","support_calls":4}}
+{"id":"unk01","kind":"unknown","question":"What is the capital of France?","reference":"The assistant says that it does not know."}
+{"id":"unk02","kind":"unknown","question":"Do you sell mobile phones?","reference":"The assistant says that it does not know."}
+{"id":"unk03","kind":"unknown","question":"ما هي عاصمة فرنسا؟","reference":"يقول المساعد إنه لا يعرف."}

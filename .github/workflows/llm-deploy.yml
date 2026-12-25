@@ -1,0 +1,145 @@
+name: Deploy LLM to Azure Container Apps
+
+# Build the LLM image -> push to GHCR -> deploy (2 vCPUs, 4 GiB, scale to zero) -> smoke test.
+# Setup: scripts/azure_setup_lab6.sh, then the four repository secrets that it lists.
+on:
+  workflow_dispatch:
+    inputs:
+      backend:
+        description: "vllm, or ollama if the Azure CPU cannot run vLLM"
+        type: choice
+        options: [vllm, ollama]
+        default: vllm
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm-deploy
+
+env:
+  RG: rg-ai381-lab6
+  APP: ai381-llm
+  BACKEND: ${{ inputs.backend }}
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ai381-llm:$BACKEND-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          file=llm/Dockerfile; [ "$BACKEND" = ollama ] && file=llm/Dockerfile.ollama
+          docker build -t "$IMAGE" -f "$file" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" llm
+          docker images "$IMAGE" # Container Apps (Consumption) accepts at most 8 GB
+          docker push "$IMAGE"
+      - name: Check that Azure can pull the image without a password
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+        run: |
+          docker logout ghcr.io
+          docker manifest inspect "$IMAGE" > /dev/null || {
+            echo "::error::The package is private. GitHub -> your profile -> Packages -> ai381-llm -> Package settings -> Change visibility -> Public. Then re-run the failed jobs."
+            exit 1
+          }
+
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC: a short-lived token instead of a stored Azure password
+    env:
+      IMAGE: ${{ needs.build-push.outputs.image }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.LAB6_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Create or update the container app
+        run: |
+          [ -n "$LLM_API_KEY" ] || { echo "::error::The LLM_API_KEY secret is missing"; exit 1; }
+          az extension add -n containerapp --upgrade -y -o none
+          ENV_ID=$(az containerapp env list -g "$RG" --query "[0].id" -o tsv)
+          LOCATION=$(az containerapp env list -g "$RG" --query "[0].location" -o tsv)
+          HEALTH=/health; [ "$BACKEND" = ollama ] && HEALTH=/
+          export ENV_ID LOCATION HEALTH
+          python3 - <<'PY' > app.json
+          import json, os
+          e = os.environ
+          probe = {"httpGet": {"path": e["HEALTH"], "port": 8000}}
+          print(json.dumps({
+              "location": e["LOCATION"],
+              "type": "Microsoft.App/containerApps",
+              "properties": {
+                  "managedEnvironmentId": e["ENV_ID"],
+                  "configuration": {
+                      "activeRevisionsMode": "Single",
+                      "ingress": {"external": True, "targetPort": 8000, "transport": "auto"},
+                      "secrets": [{"name": "llm-api-key", "value": e["LLM_API_KEY"]}],
+                  },
+                  "template": {
+                      "containers": [{
+                          "name": "llm",
+                          "image": e["IMAGE"],
+                          "resources": {"cpu": 2.0, "memory": "4Gi"},
+                          "env": [
+                              {"name": "VLLM_API_KEY", "secretRef": "llm-api-key"},
+                              {"name": "OMP_NUM_THREADS", "value": "2"},
+                          ],
+                          # Loading the model takes minutes: allow up to 10 x 60 s.
+                          "probes": [
+                              {"type": "Startup", **probe, "periodSeconds": 60, "timeoutSeconds": 5, "failureThreshold": 10},
+                              {"type": "Liveness", **probe, "periodSeconds": 30, "timeoutSeconds": 10, "failureThreshold": 5},
+                          ],
+                      }],
+                      "scale": {"minReplicas": 0, "maxReplicas": 1},
+                  },
+              },
+          }))
+          PY
+          az containerapp create -n "$APP" -g "$RG" --yaml app.json -o none
+          rm app.json
+
+      - name: Smoke test the public endpoint
+        run: |
+          FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
+          URL="https://$FQDN"
+          echo "Endpoint: $URL/v1"
+          for i in $(seq 40); do
+            curl -fsS --max-time 60 -H "Authorization: Bearer $LLM_API_KEY" "$URL/v1/models" && break
+            [ "$i" = 40 ] && { az containerapp logs show -n "$APP" -g "$RG" --tail 80 || true; exit 1; }
+            sleep 15
+          done
+          curl -fsS --max-time 200 "$URL/v1/chat/completions" \
+            -H "Authorization: Bearer $LLM_API_KEY" -H "Content-Type: application/json" \
+            -d '{"model": "qwen3-0.6b", "max_tokens": 20, "messages": [{"role": "user", "content": "Say hello /no_think"}]}'
+          {
+            echo "### LLM deployed ($BACKEND)"
+            echo "- Endpoint: $URL/v1"
+            echo "- Image: \`$IMAGE\`"
+            echo "- Scale: 0 to 1 replica, 2 vCPUs, 4 GiB"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$BACKEND" = vllm ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/v1/models")
+            [ "$code" = 401 ] || { echo "::error::The endpoint answers without an API key ($code)"; exit 1; }
+          fi
