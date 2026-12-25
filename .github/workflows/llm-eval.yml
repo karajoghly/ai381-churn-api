@@ -56,11 +56,13 @@ jobs:
           docker build -t llm llm
           docker run -d --name llm -p 8001:8000 --shm-size 1g -e OMP_NUM_THREADS=4 llm
           ok=no
-          for i in $(seq 60); do
+          for i in $(seq 120); do # up to 10 minutes
             curl -fsS http://localhost:8001/health >/dev/null 2>&1 && { ok=yes; break; }
             [ "$(docker inspect -f '{{.State.Running}}' llm)" = true ] || break
             sleep 5
           done
+          echo "Startup check finished after ${SECONDS}s: ok=$ok"
+          docker logs --tail 15 llm
           if [ "$ok" = no ]; then
             echo "::warning::vLLM did not start, using the Ollama fallback"
             docker logs --tail 60 llm; docker rm -f llm

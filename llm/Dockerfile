@@ -17,6 +17,8 @@ ENV HF_HUB_OFFLINE=1 \
 
 EXPOSE 8000
 ENTRYPOINT ["vllm", "serve"]
+# --enforce-eager skips torch.compile, which took minutes at startup on a CPU without
+# AVX-512. With scale to zero, every cold start would pay for it.
 # Sized for 4 GiB: about 1.5 GB of weights (0.75B parameters x 2 bytes) + 0.5 GiB KV cache.
 CMD ["/models/qwen3-0.6b", \
      "--served-model-name", "qwen3-0.6b", \
@@ -24,5 +26,6 @@ CMD ["/models/qwen3-0.6b", \
      "--dtype", "bfloat16", \
      "--max-model-len", "2048", \
      "--max-num-seqs", "4", \
+     "--enforce-eager", \
      "--kv-cache-memory-bytes", "536870912", \
      "--enable-auto-tool-choice", "--tool-call-parser", "hermes"]

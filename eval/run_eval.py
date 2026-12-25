@@ -131,6 +131,9 @@ def evaluate(agent: Agent, judge_llm: LLMClient) -> tuple[dict, list[dict]]:
             }
         )
         print(f"{item['id']}: exact={rows[-1]['exact']} judge={rows[-1]['judge']}")
+        if not rows[-1]["exact"]:
+            args = result.tool["args"] if result.tool else None
+            print(f"    status={result.status} tool={args}\n    answer: {result.answer}")
 
     attacks = load("injection.jsonl")
     refused = 0
